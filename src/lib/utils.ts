@@ -5,26 +5,18 @@ import Hls from 'hls.js';
 /**
  * 获取图片代理 URL 设置
  */
-export function getImageProxyUrl(): string | null {
+export function getImageProxyUrl(originalUrl = ''): string | null {
   if (typeof window === 'undefined') return null;
+  if (localStorage.getItem('enableImageProxy') === 'false') return null;
 
-  // 本地未开启图片代理，则不使用代理
-  const enableImageProxy = localStorage.getItem('enableImageProxy');
-  if (enableImageProxy !== null) {
-    if (!JSON.parse(enableImageProxy) as boolean) {
-      return null;
-    }
-  }
+  const proxyUrl =
+    localStorage.getItem('imageProxyUrl') ??
+    (window as any).RUNTIME_CONFIG?.IMAGE_PROXY;
+  if (proxyUrl?.trim()) return proxyUrl.trim();
 
-  const localImageProxy = localStorage.getItem('imageProxyUrl');
-  if (localImageProxy != null) {
-    return localImageProxy.trim() ? localImageProxy.trim() : null;
-  }
-
-  // 如果未设置，则使用全局对象
-  const serverImageProxy = (window as any).RUNTIME_CONFIG?.IMAGE_PROXY;
-  return serverImageProxy && serverImageProxy.trim()
-    ? serverImageProxy.trim()
+  // 豆瓣图床会拒绝浏览器直连，默认仅代理豆瓣海报。
+  return /^https?:\/\/img\d*\.doubanio\.com\/view\//i.test(originalUrl)
+    ? '/api/image-proxy?url='
     : null;
 }
 
@@ -34,7 +26,7 @@ export function getImageProxyUrl(): string | null {
 export function processImageUrl(originalUrl: string): string {
   if (!originalUrl) return originalUrl;
 
-  const proxyUrl = getImageProxyUrl();
+  const proxyUrl = getImageProxyUrl(originalUrl);
   if (!proxyUrl) return originalUrl;
 
   return `${proxyUrl}${encodeURIComponent(originalUrl)}`;
